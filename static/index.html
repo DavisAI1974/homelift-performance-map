@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomeLift Market Performance Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+        #map { height: 100vh; width: 100%; }
+
+        .header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .logo-text {
+            color: white;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .logo-text span {
+            color: #ff6b35;
+        }
+
+        .city-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .city-selector label {
+            color: #a0a0a0;
+            font-size: 13px;
+        }
+
+        .city-selector select {
+            background: #2a2a4a;
+            border: 1px solid #3a3a5a;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .controls {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toggle-btn {
+            background: #1a1a2e;
+            border: 1px solid #3a3a5a;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-btn:hover { background: #2a2a4a; }
+        .toggle-btn.on { background: #ff6b35; border-color: #ff6b35; }
+
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(26, 26, 46, 0.95);
+            padding: 16px;
+            border-radius: 12px;
+            color: white;
+            min-width: 180px;
+        }
+
+        .legend h4 {
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: #a0a0a0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 24px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .stats-panel {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(26, 26, 46, 0.95);
+            padding: 16px;
+            border-radius: 12px;
+            color: white;
+            min-width: 220px;
+        }
+
+        .stats-panel h4 {
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: #ff6b35;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .stat-label { color: #a0a0a0; }
+        .stat-value { font-weight: 600; }
+
+        .info-panel {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(26, 26, 46, 0.95);
+            padding: 16px;
+            border-radius: 12px;
+            color: white;
+            max-width: 320px;
+            display: none;
+        }
+
+        .info-panel.active { display: block; }
+
+        .info-panel h3 {
+            color: #ff6b35;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .info-panel .zip-code {
+            color: #a0a0a0;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .info-item {
+            background: rgba(255,255,255,0.05);
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .info-item .label {
+            font-size: 11px;
+            color: #a0a0a0;
+            margin-bottom: 4px;
+        }
+
+        .info-item .value {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .label-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .label-hot { background: #dc3545; color: white; }
+        .label-warm { background: #fd7e14; color: white; }
+        .label-cool { background: #17a2b8; color: white; }
+        .label-cold { background: #6c757d; color: white; }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2000;
+            background: rgba(26, 26, 46, 0.95);
+            padding: 30px 50px;
+            border-radius: 12px;
+            color: white;
+            text-align: center;
+        }
+
+        .loading.hidden { display: none; }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #3a3a5a;
+            border-top-color: #ff6b35;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">📊</div>
+            <div class="logo-text">Home<span>Lift</span> Performance Map</div>
+        </div>
+        <div class="city-selector">
+            <label>Market:</label>
+            <select id="citySelect">
+                <option value="Columbus,OH">Columbus, OH</option>
+                <option value="Colorado Springs,CO">Colorado Springs, CO</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="toggle-btn on" id="toggleHeatmap">
+            <span>🔥</span> Heat Map
+        </button>
+        <button class="toggle-btn" id="toggleMarkers">
+            <span>📍</span> Markers
+        </button>
+    </div>
+
+    <div class="legend">
+        <h4>Market Heat</h4>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #dc3545;"></div>
+            <span>Hot (75-100)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #fd7e14;"></div>
+            <span>Warm (55-74)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #17a2b8;"></div>
+            <span>Cool (40-54)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #6c757d;"></div>
+            <span>Cold (0-39)</span>
+        </div>
+    </div>
+
+    <div class="stats-panel" id="statsPanel">
+        <h4>Market Overview</h4>
+        <div class="stat-row">
+            <span class="stat-label">Total ZIPs:</span>
+            <span class="stat-value" id="totalZips">-</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Hot Markets:</span>
+            <span class="stat-value" id="hotMarkets">-</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Avg Heat Score:</span>
+            <span class="stat-value" id="avgScore">-</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Total Listings:</span>
+            <span class="stat-value" id="totalListings">-</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Avg Days on Market:</span>
+            <span class="stat-value" id="avgDays">-</span>
+        </div>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+        <h3 id="infoLocation">-</h3>
+        <div class="zip-code" id="infoZip">ZIP: -</div>
+        <div class="info-grid">
+            <div class="info-item">
+                <div class="label">Heat Score</div>
+                <div class="value" id="infoScore">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Market Status</div>
+                <div class="value" id="infoLabel">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Active Listings</div>
+                <div class="value" id="infoListings">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Days on Market</div>
+                <div class="value" id="infoDays">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Median Price</div>
+                <div class="value" id="infoPrice">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Price Trend (6mo)</div>
+                <div class="value" id="infoTrend">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Conversion Rate</div>
+                <div class="value" id="infoConversion">-</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Active Agents</div>
+                <div class="value" id="infoAgents">-</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <div>Loading market data...</div>
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map
+        const map = L.map('map', {
+            zoomControl: false
+        }).setView([39.9612, -82.9988], 11);
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // Dark tile layer
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap, &copy; CartoDB',
+            maxZoom: 19
+        }).addTo(map);
+
+        // City centers
+        const cityCenters = {
+            'Columbus,OH': [39.9612, -82.9988],
+            'Colorado Springs,CO': [38.8339, -104.8214]
+        };
+
+        // State info
+        const stateInfo = {
+            'OH': { name: 'Ohio', fips: '39' },
+            'CO': { name: 'Colorado', fips: '08' }
+        };
+
+        let geojsonLayer = null;
+        let markersLayer = null;
+        let homeliftData = [];
+        let heatmapVisible = true;
+        let markersVisible = false;
+
+        // Get color based on heat score
+        function getColor(score) {
+            if (score >= 75) return '#dc3545';  // Hot - red
+            if (score >= 55) return '#fd7e14';  // Warm - orange
+            if (score >= 40) return '#17a2b8';  // Cool - cyan
+            return '#6c757d';  // Cold - gray
+        }
+
+        function getLabel(score) {
+            if (score >= 75) return 'hot';
+            if (score >= 55) return 'warm';
+            if (score >= 40) return 'cool';
+            return 'cold';
+        }
+
+        // Format currency
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                maximumFractionDigits: 0
+            }).format(value);
+        }
+
+        // Load data
+        async function loadData(city, state) {
+            document.getElementById('loading').classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/api/heat-map/performance?city=${encodeURIComponent(city)}&state=${state}`);
+                homeliftData = await response.json();
+
+                updateStats();
+                await loadGeoJSON(state);
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+
+        // Update stats panel
+        function updateStats() {
+            const total = homeliftData.length;
+            const hot = homeliftData.filter(d => d.heat_score >= 75).length;
+            const avgScore = total > 0 ? Math.round(homeliftData.reduce((a, b) => a + b.heat_score, 0) / total) : 0;
+            const totalListings = homeliftData.reduce((a, b) => a + (b.active_listings || 0), 0);
+            const avgDays = total > 0 ? Math.round(homeliftData.reduce((a, b) => a + (b.avg_days_on_market || 0), 0) / total) : 0;
+
+            document.getElementById('totalZips').textContent = total;
+            document.getElementById('hotMarkets').textContent = hot;
+            document.getElementById('avgScore').textContent = avgScore;
+            document.getElementById('totalListings').textContent = totalListings.toLocaleString();
+            document.getElementById('avgDays').textContent = avgDays + ' days';
+        }
+
+        // Load GeoJSON for state ZIPs
+        async function loadGeoJSON(state) {
+            const fips = stateInfo[state]?.fips;
+            if (!fips) return;
+
+            try {
+                // GitHub raw URL for ZIP code boundaries
+                const geoUrl = `https://raw.githubusercontent.com/OpenDataDE/State-zip-code-GeoJSON/master/${state.toLowerCase()}_${stateInfo[state].name.toLowerCase()}_zip_codes_geo.min.json`;
+
+                const response = await fetch(geoUrl);
+                const geojson = await response.json();
+
+                // Create lookup map
+                const dataMap = new Map(homeliftData.map(d => [d.zip, d]));
+
+                // Filter to only ZIPs we have data for
+                geojson.features = geojson.features.filter(f => {
+                    const zip = f.properties.ZCTA5CE10 || f.properties.GEOID10;
+                    return dataMap.has(zip);
+                });
+
+                updateMap();
+
+                // Store geojson for later use
+                window.currentGeoJSON = geojson;
+                window.dataMap = dataMap;
+
+            } catch (error) {
+                console.error('Error loading GeoJSON:', error);
+                // Fallback to markers only
+                markersVisible = true;
+                document.getElementById('toggleMarkers').classList.add('on');
+                updateMap();
+            }
+        }
+
+        // Update map display
+        function updateMap() {
+            // Clear existing layers
+            if (geojsonLayer) {
+                map.removeLayer(geojsonLayer);
+                geojsonLayer = null;
+            }
+            if (markersLayer) {
+                map.removeLayer(markersLayer);
+                markersLayer = null;
+            }
+
+            // Add heatmap layer
+            if (heatmapVisible && window.currentGeoJSON && window.dataMap) {
+                geojsonLayer = L.geoJSON(window.currentGeoJSON, {
+                    style: (feature) => {
+                        const zip = feature.properties.ZCTA5CE10 || feature.properties.GEOID10;
+                        const data = window.dataMap.get(zip);
+                        const score = data?.heat_score || 0;
+
+                        return {
+                            fillColor: getColor(score),
+                            weight: 1,
+                            opacity: 0.8,
+                            color: '#1a1a2e',
+                            fillOpacity: 0.7
+                        };
+                    },
+                    onEachFeature: (feature, layer) => {
+                        const zip = feature.properties.ZCTA5CE10 || feature.properties.GEOID10;
+                        const data = window.dataMap.get(zip);
+
+                        if (data) {
+                            layer.on({
+                                mouseover: (e) => {
+                                    e.target.setStyle({ weight: 3, fillOpacity: 0.9 });
+                                    showInfo(data);
+                                },
+                                mouseout: (e) => {
+                                    geojsonLayer.resetStyle(e.target);
+                                },
+                                click: (e) => {
+                                    map.fitBounds(e.target.getBounds());
+                                }
+                            });
+                        }
+                    }
+                }).addTo(map);
+            }
+
+            // Add markers layer
+            if (markersVisible) {
+                markersLayer = L.layerGroup();
+
+                homeliftData.forEach(d => {
+                    // Approximate coordinates based on ZIP (would need geocoding for accuracy)
+                    const citySelect = document.getElementById('citySelect').value;
+                    const center = cityCenters[citySelect] || [39.9612, -82.9988];
+
+                    // Offset markers slightly based on index
+                    const idx = homeliftData.indexOf(d);
+                    const angle = (idx * 137.5) * Math.PI / 180;
+                    const radius = 0.02 + (idx * 0.002);
+                    const lat = center[0] + Math.cos(angle) * radius;
+                    const lng = center[1] + Math.sin(angle) * radius;
+
+                    const marker = L.circleMarker([lat, lng], {
+                        radius: 8,
+                        fillColor: getColor(d.heat_score),
+                        color: '#1a1a2e',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.9
+                    });
+
+                    marker.on('mouseover', () => showInfo(d));
+                    marker.bindTooltip(`${d.zip}: ${d.heat_score}`, { permanent: false });
+
+                    markersLayer.addLayer(marker);
+                });
+
+                markersLayer.addTo(map);
+            }
+        }
+
+        // Show info panel
+        function showInfo(data) {
+            document.getElementById('infoPanel').classList.add('active');
+            document.getElementById('infoLocation').textContent = data.location || '-';
+            document.getElementById('infoZip').textContent = `ZIP: ${data.zip}`;
+            document.getElementById('infoScore').textContent = data.heat_score;
+            document.getElementById('infoLabel').innerHTML = `<span class="label-badge label-${data.label || getLabel(data.heat_score)}">${data.label || getLabel(data.heat_score)}</span>`;
+            document.getElementById('infoListings').textContent = data.active_listings || '-';
+            document.getElementById('infoDays').textContent = data.avg_days_on_market ? `${data.avg_days_on_market} days` : '-';
+            document.getElementById('infoPrice').textContent = data.median_price ? formatCurrency(data.median_price) : '-';
+            document.getElementById('infoTrend').textContent = data.price_trend_6mo ? `${data.price_trend_6mo > 0 ? '+' : ''}${data.price_trend_6mo}%` : '-';
+            document.getElementById('infoConversion').textContent = data.conversion_rate ? `${Math.round(data.conversion_rate * 100)}%` : '-';
+            document.getElementById('infoAgents').textContent = data.active_agents || '-';
+        }
+
+        // Toggle handlers - mutually exclusive
+        document.getElementById('toggleHeatmap').addEventListener('click', function() {
+            if (heatmapVisible) {
+                heatmapVisible = false;
+            } else {
+                heatmapVisible = true;
+                markersVisible = false;
+                document.getElementById('toggleMarkers').classList.remove('on');
+            }
+            this.classList.toggle('on', heatmapVisible);
+            if (homeliftData.length > 0) updateMap();
+        });
+
+        document.getElementById('toggleMarkers').addEventListener('click', function() {
+            if (markersVisible) {
+                markersVisible = false;
+            } else {
+                markersVisible = true;
+                heatmapVisible = false;
+                document.getElementById('toggleHeatmap').classList.remove('on');
+            }
+            this.classList.toggle('on', markersVisible);
+            if (homeliftData.length > 0) updateMap();
+        });
+
+        // City selector
+        document.getElementById('citySelect').addEventListener('change', function() {
+            const [city, state] = this.value.split(',');
+            const center = cityCenters[this.value];
+            if (center) {
+                map.setView(center, 11);
+            }
+            loadData(city, state);
+        });
+
+        // Handle URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const cityParam = urlParams.get('city');
+        const stateParam = urlParams.get('state');
+
+        if (cityParam && stateParam) {
+            const selectorValue = `${cityParam},${stateParam}`;
+            const selector = document.getElementById('citySelect');
+
+            // Add option if not exists
+            let optionExists = false;
+            for (let option of selector.options) {
+                if (option.value === selectorValue) {
+                    optionExists = true;
+                    break;
+                }
+            }
+
+            if (!optionExists) {
+                const newOption = document.createElement('option');
+                newOption.value = selectorValue;
+                newOption.textContent = `${cityParam}, ${stateParam}`;
+                selector.appendChild(newOption);
+            }
+
+            selector.value = selectorValue;
+
+            const center = cityCenters[selectorValue];
+            if (center) {
+                map.setView(center, 11);
+            }
+
+            loadData(cityParam, stateParam);
+        } else {
+            // Default to Columbus
+            loadData('Columbus', 'OH');
+        }
+
+        // Close info panel on map click
+        map.on('click', () => {
+            document.getElementById('infoPanel').classList.remove('active');
+        });
+    </script>
+</body>
+</html>

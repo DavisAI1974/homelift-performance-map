@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: homelift-performance-map
+    runtime: python
+    repo: https://github.com/DavisAI1974/homelift-performance-map
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    plan: free
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
